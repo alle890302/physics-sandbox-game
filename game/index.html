@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Junkyard Tinker — a physics sandbox game</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #241a12; font-family: "Trebuchet MS", Verdana, sans-serif; }
+  #app { display: flex; flex-direction: column; height: 100vh; }
+  header {
+    display: flex; align-items: center; gap: 14px; padding: 6px 14px;
+    background: linear-gradient(#3a2c1e, #2c2115); color: #f5e9d0;
+    border-bottom: 3px solid #c08a4a; min-height: 54px; flex: none;
+  }
+  #logo { font-size: 22px; font-weight: 900; letter-spacing: 0.5px; color: #ffcf6e; white-space: nowrap; }
+  #logo span { color: #f5e9d0; font-size: 13px; font-weight: 400; display: block; letter-spacing: 1px; }
+  .tabs { display: flex; gap: 6px; }
+  .tab {
+    background: #4a3826; color: #e8d5b0; border: 2px solid #6b5344; border-radius: 8px;
+    padding: 6px 10px; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap;
+  }
+  .tab:hover { border-color: #ffcf6e; }
+  .tab.active { background: #c08a4a; color: #241a12; border-color: #ffcf6e; }
+  #objective-wrap { flex: 1; min-width: 200px; }
+  #objective { font-size: 13.5px; line-height: 1.25; color: #ffe9bd; }
+  #progress-track { height: 8px; background: #1c130b; border-radius: 4px; margin-top: 4px; overflow: hidden; }
+  #progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #2fae5f, #7be495); transition: width 0.25s; }
+  #progress-label { font-size: 11.5px; color: #cbb27f; margin-top: 2px; }
+  .hud-stat { text-align: center; white-space: nowrap; }
+  .hud-stat b { display: block; font-size: 17px; color: #ffcf6e; }
+  .hud-stat span { font-size: 10.5px; color: #cbb27f; text-transform: uppercase; letter-spacing: 0.5px; }
+  .btn {
+    background: #2fae5f; color: #fff; border: none; border-radius: 8px; padding: 9px 14px;
+    font-size: 14px; font-weight: 800; cursor: pointer; white-space: nowrap;
+  }
+  .btn:hover { filter: brightness(1.12); }
+  .btn.secondary { background: #6b5344; }
+  #stage { position: relative; flex: 1; min-height: 0; background: #1c130b; }
+  #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #toolbar {
+    position: absolute; left: 10px; top: 10px; width: 172px; z-index: 5;
+    background: rgba(24, 16, 10, 0.88); border: 2px solid #c08a4a; border-radius: 12px;
+    padding: 8px; color: #f5e9d0;
+  }
+  #toolbar h2 { margin: 2px 2px 8px; font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; color: #ffcf6e; }
+  .part-btn {
+    display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
+    background: #3a2c1e; color: #f5e9d0; border: 2px solid #6b5344; border-radius: 8px;
+    padding: 5px 7px; margin-bottom: 5px; cursor: pointer; font-family: inherit;
+  }
+  .part-btn:hover { border-color: #ffcf6e; }
+  .part-btn.active { background: #c08a4a; border-color: #ffcf6e; color: #241a12; }
+  .part-btn.active .pmeta { color: #4a2c10; }
+  .picon { width: 40px; height: 20px; flex: none; display: flex; align-items: center; }
+  .picon svg { width: 40px; height: 20px; }
+  .pname { font-size: 13px; font-weight: 800; display: block; }
+  .pmeta { font-size: 10.5px; color: #cbb27f; display: block; }
+  .tb-help { font-size: 11px; line-height: 1.5; color: #cbb27f; border-top: 1px solid #6b5344; padding-top: 7px; margin-top: 3px; }
+  #toast {
+    position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 6;
+    background: rgba(24, 16, 10, 0.92); color: #ffe9bd; border: 2px solid #ffcf6e;
+    border-radius: 8px; padding: 7px 16px; font-size: 14px; font-weight: 700;
+    opacity: 0; transition: opacity 0.3s; pointer-events: none; white-space: nowrap;
+  }
+  footer {
+    flex: none; display: flex; align-items: center; gap: 18px; padding: 5px 14px;
+    background: #2c2115; color: #cbb27f; font-size: 12.5px; border-top: 2px solid #4a3826;
+  }
+  footer b { color: #ffcf6e; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #selftest { position: absolute; left: 200px; top: 60px; z-index: 9; background: #fff; color: #000; padding: 10px; font-size: 14px; max-width: 900px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div id="logo">🔧 JUNKYARD TINKER<span>physics sandbox</span></div>
+    <div id="level-name">1 · Cargo Run</div>
+    <nav class="tabs" aria-label="Levels">
+      <button class="tab" id="tab-cargo">1 · Cargo Run</button>
+      <button class="tab" id="tab-tower">2 · Tower Topple</button>
+      <button class="tab" id="tab-raft">3 · Balloon Raft</button>
+      <button class="tab" id="tab-free">4 · Free Play</button>
+    </nav>
+    <div id="objective-wrap">
+      <div id="objective">Haul the crate to the green flag.</div>
+      <div id="progress-track"><div id="progress-fill"></div></div>
+      <div id="progress-label"></div>
+    </div>
+    <div class="hud-stat"><b id="sel-part">Beam</b><span>selected part</span></div>
+    <div class="hud-stat"><b><span id="used">0</span> / <span id="budget">12</span></b><span>parts used</span></div>
+    <div class="hud-stat"><b id="timer">⏱ 0.0s</b><span>time</span></div>
+    <div class="hud-stat"><b id="wind-label">Wind → 0</b><span>wind</span></div>
+    <button class="btn" id="run-btn">▶ Run (Space)</button>
+    <button class="btn secondary" id="reset-btn">↺ Reset (R)</button>
+  </header>
+  <div id="stage">
+    <canvas id="game" width="1280" height="720" aria-label="Junkyard Tinker: build structures from beams, wheels, ropes, balloons, thrusters, weights and springs, then run the physics simulation"></canvas>
+    <div id="toolbar"></div>
+    <div id="toast" role="status"></div>
+  </div>
+  <footer>
+    <span><b>Mouse</b> drag to place · right-click a part to delete it</span>
+    <span><b>Keys</b> 1–7 parts · Space run/pause · R reset · Q/E aim thruster · G grid snap · ←→↑↓ nudge last part</span>
+    <span id="hint"></span>
+  </footer>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
